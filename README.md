@@ -28,4 +28,4 @@ python3 -m http.server 8000
 
 ## Déploiement
 
-Le site est servi par **GitHub Pages** depuis la branche `main`.
+Le site est servi par **GitHub Pages** : le workflow `.github/workflows/pages.yml` active Pages et déploie automatiquement le site à chaque push sur `main`.
