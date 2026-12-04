@@ -13,39 +13,57 @@
       <p class="tagline">Une note joue… à toi de la reconnaître&nbsp;!</p>
     </header>
 
-    <section class="controls">
-      <label class="control">
-        <span>Nomination</span>
-        <select id="naming-mode">
-          <option value="solfege" selected>Do Ré Mi (solfège)</option>
-          <option value="letters">C D E (lettres)</option>
-        </select>
-      </label>
-      <label class="control">
-        <span>Octave</span>
-        <select id="octave">
-          <option value="2">Octave 2 (grave)</option>
-          <option value="3" selected>Octave 3</option>
-          <option value="4">Octave 4 (aiguë)</option>
-          <option value="random">Aléatoire</option>
-        </select>
-      </label>
-      <label class="control checkbox">
-        <input type="checkbox" id="chromatic" />
-        <span>Inclure les dièses (#)</span>
-      </label>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-mode="audio" role="tab" aria-selected="true">🔊 Dictée audio</button>
+      <button class="tab" data-mode="staff" role="tab" aria-selected="false">🎼 Lecture de partition</button>
+    </nav>
+
+    <section id="mode-audio">
+      <section class="controls" id="audio-controls">
+        <label class="control">
+          <span>Nomination</span>
+          <select id="naming-mode">
+            <option value="solfege" selected>Do Ré Mi (solfège)</option>
+            <option value="letters">C D E (lettres)</option>
+          </select>
+        </label>
+        <label class="control">
+          <span>Octave</span>
+          <select id="octave">
+            <option value="2">Octave 2 (grave)</option>
+            <option value="3" selected>Octave 3</option>
+            <option value="4">Octave 4 (aiguë)</option>
+            <option value="random">Aléatoire</option>
+          </select>
+        </label>
+        <label class="control checkbox">
+          <input type="checkbox" id="chromatic" />
+          <span>Inclure les dièses (#)</span>
+        </label>
+      </section>
+
+      <section class="stage">
+        <button id="play-btn" class="play-btn" title="Jouer la note (barre d'espace)">
+          <span id="play-icon">▶</span>
+          <span id="play-label">Écouter la note</span>
+        </button>
+        <button id="replay-btn" class="replay-btn" title="Rejouer la même note (R)">🔁 Rejouer</button>
+        <div id="feedback" class="feedback" role="status"></div>
+      </section>
+
+      <section id="answers" class="answers" aria-label="Réponses possibles"></section>
     </section>
 
-    <section class="stage">
-      <button id="play-btn" class="play-btn" title="Jouer la note (barre d'espace)">
-        <span id="play-icon">▶</span>
-        <span id="play-label">Écouter la note</span>
-      </button>
-      <button id="replay-btn" class="replay-btn" title="Rejouer la même note (R)">🔁 Rejouer</button>
-      <div id="feedback" class="feedback" role="status"></div>
+    <section id="mode-staff" class="hidden">
+      <section class="stage">
+        <div class="staff-prompt">
+          Clique sur <span id="staff-target" class="staff-target">…</span>
+        </div>
+        <div id="staff-svg" class="staff-svg" title="Clique sur la ligne ou l'interligne de la note"></div>
+        <p class="staff-legend">Portée en clé de sol · <sub>4</sub> = octave du Do médium · de Do₄ (sous la portée) à Fa₅ (ligne du haut)</p>
+        <div id="staff-feedback" class="feedback" role="status"></div>
+      </section>
     </section>
-
-    <section id="answers" class="answers" aria-label="Réponses possibles"></section>
 
     <section class="stats">
       <div class="stat"><span class="stat-value" id="stat-score">0</span><span class="stat-label">Score</span></div>
@@ -56,7 +74,7 @@
     </section>
 
     <footer class="footer">
-      <p>Raccourcis : <kbd>Espace</kbd> nouvelle note · <kbd>R</kbd> rejouer · <kbd>1–9</kbd>/<kbd>0–9</kbd> choisir une réponse</p>
+      <p id="footer-hints">Raccourcis : <kbd>Espace</kbd> nouvelle note · <kbd>R</kbd> rejouer · <kbd>1–9</kbd>/<kbd>0</kbd> choisir une réponse</p>
     </footer>
   </main>
 

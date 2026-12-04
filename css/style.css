@@ -104,6 +104,40 @@ body {
   cursor: pointer;
 }
 
+.tabs {
+  display: flex;
+  gap: 8px;
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 6px;
+}
+
+.tab {
+  flex: 1;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+  color: #fff;
+}
+
+.hidden {
+  display: none !important;
+}
+
 .stage {
   display: flex;
   flex-direction: column;
@@ -112,6 +146,44 @@ body {
   background: var(--card);
   border-radius: var(--radius);
   padding: 28px 16px;
+}
+
+.staff-prompt {
+  font-size: 1.25rem;
+  color: var(--muted);
+}
+
+.staff-target {
+  display: inline-block;
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 3.2em;
+  text-align: center;
+}
+
+.staff-svg {
+  width: 100%;
+  max-width: 560px;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.staff-svg svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: pointer;
+}
+
+.staff-svg svg.answered {
+  cursor: default;
+}
+
+.staff-legend {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: center;
 }
 
 .play-btn {

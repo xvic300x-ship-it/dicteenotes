@@ -13,8 +13,9 @@ Petit jeu d'entraînement à l'oreille musicale, fait pour les guitaristes : une
 - 🎚️ Choix de l'octave (2, 3, 4 ou aléatoire)
 - ♯ Mode chromatique (avec les dièses) ou notes naturelles uniquement
 - 🇫🇷 Nomination au choix : solfège (Do Ré Mi…) ou lettres (C D E…), avec les deux affichées sur les boutons
+- 🎼 Onglet « Lecture de partition » : le nom d'une note s'affiche (ex. Do₄) et tu dois cliquer au bon endroit sur une portée en clé de sol (bonne ligne ou bon interligne), de Do₄ à Fa₅
 - 🏆 Score, série en cours, meilleure série et précision, sauvegardés localement (localStorage)
-- ⌨️ Raccourcis clavier : `Espace` = nouvelle note, `R` = rejouer, `1–9` = répondre
+- ⌨️ Raccourcis clavier (dictée audio) : `Espace` = nouvelle note, `R` = rejouer, `1–9` = répondre
 
 ## Lancer en local
 

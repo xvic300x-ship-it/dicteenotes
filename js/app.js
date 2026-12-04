@@ -16,18 +16,32 @@
     { letter: "B", solfege: "Si",  sharp: false },
   ];
 
+  const STAFF_POSITIONS = ["F5", "E5", "D5", "C5", "B4", "A4", "G4", "F4", "E4", "D4", "C4"].map(
+    (name, i) => ({ name, y: 60 + i * 10 })
+  );
+  const SOLFEGE = { C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
+  const SUBSCRIPTS = { 3: "₃", 4: "₄", 5: "₅" };
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
   const STORAGE_KEY = "dicteenotes-stats";
+  const FRESH_STATS = { score: 0, streak: 0, best: 0, correct: 0, total: 0 };
 
   const els = {
+    tabs: [...document.querySelectorAll(".tab")],
+    modeAudio: document.getElementById("mode-audio"),
+    modeStaff: document.getElementById("mode-staff"),
     namingMode: document.getElementById("naming-mode"),
     octave: document.getElementById("octave"),
     chromatic: document.getElementById("chromatic"),
     playBtn: document.getElementById("play-btn"),
-    playIcon: document.getElementById("play-icon"),
     playLabel: document.getElementById("play-label"),
     replayBtn: document.getElementById("replay-btn"),
     feedback: document.getElementById("feedback"),
     answers: document.getElementById("answers"),
+    staffSvg: document.getElementById("staff-svg"),
+    staffTarget: document.getElementById("staff-target"),
+    staffFeedback: document.getElementById("staff-feedback"),
+    footerHints: document.getElementById("footer-hints"),
     score: document.getElementById("stat-score"),
     streak: document.getElementById("stat-streak"),
     best: document.getElementById("stat-best"),
@@ -35,29 +49,79 @@
     resetBtn: document.getElementById("reset-btn"),
   };
 
+  let mode = "audio";
   let audioCtx = null;
   const bufferCache = new Map();
 
-  let current = null;
-  let answered = true;
-  let stats = { score: 0, streak: 0, best: 0, correct: 0, total: 0 };
+  let audioState = { current: null, answered: true };
+  let staffState = { target: null, answered: true };
+  let store = loadStore();
 
-  function loadStats() {
+  function loadStore() {
+    const fresh = { audio: { ...FRESH_STATS }, staff: { ...FRESH_STATS } };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) stats = { ...stats, ...JSON.parse(raw) };
+      if (!raw) return fresh;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.score === "number") {
+        fresh.audio = { ...fresh.audio, ...parsed };
+      } else {
+        if (parsed.audio) fresh.audio = { ...fresh.audio, ...parsed.audio };
+        if (parsed.staff) fresh.staff = { ...fresh.staff, ...parsed.staff };
+      }
     } catch (_) {
       /* storage unavailable: keep in-memory stats */
     }
+    return fresh;
   }
 
-  function saveStats() {
+  function saveStore() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch (_) {
       /* ignore */
     }
   }
+
+  function updateStats() {
+    const s = store[mode];
+    els.score.textContent = s.score;
+    els.streak.textContent = s.streak;
+    els.best.textContent = s.best;
+    els.accuracy.textContent =
+      s.total > 0 ? Math.round((s.correct / s.total) * 100) + "%" : "—";
+  }
+
+  function bumpStats(correct) {
+    const s = store[mode];
+    s.total += 1;
+    if (correct) {
+      s.score += 1;
+      s.streak += 1;
+      s.best = Math.max(s.best, s.streak);
+      s.correct += 1;
+    } else {
+      s.streak = 0;
+    }
+    saveStore();
+    updateStats();
+  }
+
+  function setMode(next) {
+    mode = next;
+    els.modeAudio.classList.toggle("hidden", next !== "audio");
+    els.modeStaff.classList.toggle("hidden", next !== "staff");
+    els.tabs.forEach((tab) => {
+      const active = tab.dataset.mode === next;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", active);
+    });
+    if (next === "audio") refreshButtons();
+    else newStaffRound();
+    updateStats();
+  }
+
+  /* ---------- audio mode ---------- */
 
   function getAudioCtx() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -99,9 +163,8 @@
 
   function playNote(midi) {
     const ctx = getAudioCtx();
-    const freq = midiToFreq(midi);
     const source = ctx.createBufferSource();
-    source.buffer = pluckBuffer(ctx, freq);
+    source.buffer = pluckBuffer(ctx, midiToFreq(midi));
 
     const gain = ctx.createGain();
     const t = ctx.currentTime;
@@ -151,96 +214,218 @@
       btn.addEventListener("click", () => answer(note));
       els.answers.appendChild(btn);
     });
+    if (audioState.current) refreshButtons();
   }
 
   function refreshButtons() {
     document.querySelectorAll(".answer-btn").forEach((btn) => {
-      btn.disabled = answered;
+      btn.disabled = audioState.answered;
       btn.classList.remove("correct", "wrong");
-      if (current && Number(btn.dataset.key) === NOTES.indexOf(current.note)) {
-        if (answered) btn.classList.add("correct");
+      if (
+        audioState.answered &&
+        audioState.current &&
+        Number(btn.dataset.key) === NOTES.indexOf(audioState.current.note)
+      ) {
+        btn.classList.add("correct");
       }
     });
   }
 
   function newRound() {
-    current = randomNote();
-    answered = false;
+    audioState.current = randomNote();
+    audioState.answered = false;
     els.feedback.textContent = "";
     els.feedback.className = "feedback";
     els.playLabel.textContent = "Écouter la note";
     refreshButtons();
-    playNote(current.midi);
+    playNote(audioState.current.midi);
   }
 
   function answer(note) {
-    if (answered || !current) return;
-    answered = true;
-    stats.total += 1;
+    if (audioState.answered || !audioState.current) return;
+    audioState.answered = true;
 
     const buttons = [...document.querySelectorAll(".answer-btn")];
-    const clicked = buttons.find(
-      (b) => Number(b.dataset.key) === NOTES.indexOf(note)
-    );
+    const clicked = buttons.find((b) => Number(b.dataset.key) === NOTES.indexOf(note));
     const target = buttons.find(
-      (b) => Number(b.dataset.key) === NOTES.indexOf(current.note)
+      (b) => Number(b.dataset.key) === NOTES.indexOf(audioState.current.note)
     );
+    const isCorrect =
+      note.letter === audioState.current.note.letter &&
+      note.sharp === audioState.current.note.sharp;
 
-    if (note.letter === current.note.letter && note.sharp === current.note.sharp) {
-      stats.score += 1;
-      stats.streak += 1;
-      stats.best = Math.max(stats.best, stats.streak);
-      stats.correct += 1;
-      els.feedback.textContent = "✅ Bravo ! C'était bien " + noteLabel(current.note);
+    bumpStats(isCorrect);
+    if (isCorrect) {
+      els.feedback.textContent = "✅ Bravo ! C'était bien " + noteLabel(audioState.current.note);
       els.feedback.className = "feedback correct";
       if (target) target.classList.add("correct");
     } else {
-      stats.streak = 0;
       els.feedback.textContent =
-        "❌ Raté… c'était " + noteLabel(current.note) + " (tu as répondu " + noteLabel(note) + ")";
+        "❌ Raté… c'était " + noteLabel(audioState.current.note) +
+        " (tu as répondu " + noteLabel(note) + ")";
       els.feedback.className = "feedback wrong";
       if (clicked) clicked.classList.add("wrong");
       if (target) target.classList.add("correct");
     }
 
-    saveStats();
-    updateStats();
     els.playLabel.textContent = "Note suivante";
     refreshButtons();
 
     setTimeout(() => {
-      if (answered) newRound();
+      if (audioState.answered && mode === "audio") newRound();
     }, 1600);
   }
 
-  function updateStats() {
-    els.score.textContent = stats.score;
-    els.streak.textContent = stats.streak;
-    els.best.textContent = stats.best;
-    els.accuracy.textContent =
-      stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) + "%" : "—";
+  /* ---------- staff mode ---------- */
+
+  function staffLabel(pos) {
+    const letter = pos.name[0];
+    const octave = pos.name[1];
+    if (els.namingMode.value === "letters") return letter + octave;
+    return SOLFEGE[letter] + SUBSCRIPTS[octave];
   }
 
+  function buildStaff() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 560 220");
+
+    for (let i = 0; i < 5; i++) {
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", 20);
+      line.setAttribute("x2", 540);
+      line.setAttribute("y1", 60 + i * 20);
+      line.setAttribute("y2", 60 + i * 20);
+      line.setAttribute("stroke", "#aab0c8");
+      line.setAttribute("stroke-width", 1.5);
+      svg.appendChild(line);
+    }
+
+    const barline = document.createElementNS(SVG_NS, "line");
+    barline.setAttribute("x1", 540);
+    barline.setAttribute("x2", 540);
+    barline.setAttribute("y1", 60);
+    barline.setAttribute("y2", 140);
+    barline.setAttribute("stroke", "#aab0c8");
+    barline.setAttribute("stroke-width", 2.5);
+    svg.appendChild(barline);
+
+    const clef = document.createElementNS(SVG_NS, "text");
+    clef.setAttribute("x", 32);
+    clef.setAttribute("y", 141);
+    clef.setAttribute("font-size", 108);
+    clef.setAttribute("fill", "#e8eaf2");
+    clef.setAttribute("font-family", "Georgia, 'Times New Roman', serif");
+    clef.textContent = "\u{1D11E}";
+    svg.appendChild(clef);
+
+    const notesGroup = document.createElementNS(SVG_NS, "g");
+    notesGroup.setAttribute("id", "staff-notes");
+    svg.appendChild(notesGroup);
+
+    svg.addEventListener("click", (e) => {
+      if (staffState.answered) return;
+      const rect = svg.getBoundingClientRect();
+      const y = ((e.clientY - rect.top) * 220) / rect.height;
+      let closest = STAFF_POSITIONS[0];
+      for (const pos of STAFF_POSITIONS) {
+        if (Math.abs(pos.y - y) < Math.abs(closest.y - y)) closest = pos;
+      }
+      staffAnswer(closest);
+    });
+
+    els.staffSvg.innerHTML = "";
+    els.staffSvg.appendChild(svg);
+  }
+
+  function drawNoteHead(svg, y, color) {
+    if (y === 160) {
+      const ledger = document.createElementNS(SVG_NS, "line");
+      ledger.setAttribute("x1", 258);
+      ledger.setAttribute("x2", 306);
+      ledger.setAttribute("y1", 160);
+      ledger.setAttribute("y2", 160);
+      ledger.setAttribute("stroke", color);
+      ledger.setAttribute("stroke-width", 1.5);
+      svg.appendChild(ledger);
+    }
+    const head = document.createElementNS(SVG_NS, "ellipse");
+    head.setAttribute("cx", 282);
+    head.setAttribute("cy", y);
+    head.setAttribute("rx", 13);
+    head.setAttribute("ry", 9.5);
+    head.setAttribute("fill", color);
+    head.setAttribute("transform", "rotate(-18 282 " + y + ")");
+    svg.appendChild(head);
+  }
+
+  function newStaffRound() {
+    staffState.target = STAFF_POSITIONS[Math.floor(Math.random() * STAFF_POSITIONS.length)];
+    staffState.answered = false;
+    els.staffTarget.textContent = staffLabel(staffState.target);
+    els.staffFeedback.textContent = "";
+    els.staffFeedback.className = "feedback";
+    els.staffSvg.querySelector("svg").classList.remove("answered");
+    els.staffSvg.querySelector("#staff-notes").innerHTML = "";
+  }
+
+  function staffAnswer(pos) {
+    if (staffState.answered || !staffState.target) return;
+    staffState.answered = true;
+    els.staffSvg.querySelector("svg").classList.add("answered");
+
+    const svg = els.staffSvg.querySelector("svg");
+    const notes = els.staffSvg.querySelector("#staff-notes");
+    const isCorrect = pos.name === staffState.target.name;
+
+    bumpStats(isCorrect);
+    if (isCorrect) {
+      drawNoteHead(notes, pos.y, "#22c55e");
+      els.staffFeedback.textContent = "✅ Exact ! " + staffLabel(staffState.target) + " est bien là.";
+      els.staffFeedback.className = "feedback correct";
+    } else {
+      drawNoteHead(notes, pos.y, "#ef4444");
+      drawNoteHead(notes, staffState.target.y, "#22c55e");
+      els.staffFeedback.textContent =
+        "❌ " + staffLabel(pos) + " était là. " + staffLabel(staffState.target) +
+        " est en vert.";
+      els.staffFeedback.className = "feedback wrong";
+    }
+
+    setTimeout(() => {
+      if (staffState.answered && mode === "staff") newStaffRound();
+    }, 1500);
+  }
+
+  /* ---------- wiring ---------- */
+
+  els.tabs.forEach((tab) =>
+    tab.addEventListener("click", () => setMode(tab.dataset.mode))
+  );
+
   els.playBtn.addEventListener("click", () => {
-    if (answered) newRound();
-    else playNote(current.midi);
+    if (audioState.answered) newRound();
+    else playNote(audioState.current.midi);
   });
 
   els.replayBtn.addEventListener("click", () => {
-    if (current) playNote(current.midi);
+    if (audioState.current) playNote(audioState.current.midi);
   });
 
   els.resetBtn.addEventListener("click", () => {
-    stats = { score: 0, streak: 0, best: 0, correct: 0, total: 0 };
-    saveStats();
+    store[mode] = { ...FRESH_STATS };
+    saveStore();
     updateStats();
   });
 
-  els.namingMode.addEventListener("change", renderAnswers);
+  els.namingMode.addEventListener("change", () => {
+    renderAnswers();
+    if (staffState.target) els.staffTarget.textContent = staffLabel(staffState.target);
+  });
+
   els.chromatic.addEventListener("change", renderAnswers);
 
   document.addEventListener("keydown", (e) => {
-    if (e.repeat) return;
+    if (e.repeat || mode !== "audio") return;
     if (e.code === "Space") {
       e.preventDefault();
       els.playBtn.click();
@@ -258,7 +443,7 @@
     }
   });
 
-  loadStats();
+  buildStaff();
   renderAnswers();
   updateStats();
 })();
