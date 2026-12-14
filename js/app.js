@@ -196,7 +196,16 @@
   function randomNote() {
     const base = pickOctaveBase() * 12 + 12;
     const pool = NOTES.filter((n) => els.chromatic.checked || !n.sharp);
-    const note = pool[Math.floor(Math.random() * pool.length)];
+    const previous = audioState.current ? audioState.current.note : null;
+    let note = pool[Math.floor(Math.random() * pool.length)];
+    while (
+      pool.length > 1 &&
+      previous &&
+      note.letter === previous.letter &&
+      note.sharp === previous.sharp
+    ) {
+      note = pool[Math.floor(Math.random() * pool.length)];
+    }
     return { note, midi: base + NOTES.indexOf(note) };
   }
 
@@ -359,7 +368,12 @@
   }
 
   function newStaffRound() {
-    staffState.target = STAFF_POSITIONS[Math.floor(Math.random() * STAFF_POSITIONS.length)];
+    const previous = staffState.target;
+    let target = STAFF_POSITIONS[Math.floor(Math.random() * STAFF_POSITIONS.length)];
+    while (previous && target.name === previous.name) {
+      target = STAFF_POSITIONS[Math.floor(Math.random() * STAFF_POSITIONS.length)];
+    }
+    staffState.target = target;
     staffState.answered = false;
     els.staffTarget.textContent = staffLabel(staffState.target);
     els.staffFeedback.textContent = "";
