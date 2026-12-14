@@ -237,7 +237,7 @@
   }
 
   function refreshButtons() {
-    document.querySelectorAll(".answer-btn").forEach((btn) => {
+    els.answers.querySelectorAll(".answer-btn").forEach((btn) => {
       btn.disabled = audioState.answered;
       btn.classList.remove("correct", "wrong");
       if (
@@ -264,7 +264,7 @@
     if (audioState.answered || !audioState.current) return;
     audioState.answered = true;
 
-    const buttons = [...document.querySelectorAll(".answer-btn")];
+    const buttons = [...els.answers.querySelectorAll(".answer-btn")];
     const clicked = buttons.find((b) => Number(b.dataset.key) === NOTES.indexOf(note));
     const target = buttons.find(
       (b) => Number(b.dataset.key) === NOTES.indexOf(audioState.current.note)
@@ -640,22 +640,24 @@
   els.chromatic.addEventListener("change", renderAnswers);
 
   document.addEventListener("keydown", (e) => {
-    if (e.repeat || mode !== "audio") return;
-    if (e.code === "Space") {
-      e.preventDefault();
-      els.playBtn.click();
-      return;
-    }
-    if (e.key.toLowerCase() === "r") {
-      els.replayBtn.click();
-      return;
+    if (e.repeat) return;
+    if (mode === "audio") {
+      if (e.code === "Space") {
+        e.preventDefault();
+        els.playBtn.click();
+        return;
+      }
+      if (e.key.toLowerCase() === "r") {
+        els.replayBtn.click();
+        return;
+      }
     }
     const num = parseInt(e.key, 10);
     if (!isNaN(num)) {
       const index = (num + 9) % 10;
       if (mode === "audio") {
         const pool = NOTES.filter((n) => els.chromatic.checked || !n.sharp);
-        const btn = document.querySelectorAll(".answer-btn")[index];
+        const btn = els.answers.querySelectorAll(".answer-btn")[index];
         if (btn && num >= 1 && num <= Math.min(9, pool.length)) btn.click();
       } else if (staffSub === "melody" && num >= 1 && num <= 9) {
         const btn = els.melodyAnswers.querySelectorAll(".answer-btn")[index];
