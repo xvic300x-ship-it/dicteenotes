@@ -14,6 +14,7 @@ Petit jeu d'entraînement à l'oreille musicale, fait pour les guitaristes : une
 - ♯ Mode chromatique (avec les dièses) ou notes naturelles uniquement
 - 🇫🇷 Nomination au choix : solfège (Do Ré Mi…) ou lettres (C D E…), avec les deux affichées sur les boutons
 - 🎼 Onglet « Lecture de partition » : le nom d'une note s'affiche (ex. Do₄) et tu dois cliquer au bon endroit sur une portée en clé de sol (bonne ligne ou bon interligne), de Do₄ à Fa₅
+- 🎵 Sous-mode « Mini partition » : une courte mélodie (4 à 8 notes) s'affiche, la note à nommer brille en bleu, les dièses ♯ apparaissent parfois — avance note par note jusqu'au bout
 - 🏆 Score, série en cours, meilleure série et précision, sauvegardés localement (localStorage)
 - ⌨️ Raccourcis clavier (dictée audio) : `Espace` = nouvelle note, `R` = rejouer, `1–9` = répondre
 

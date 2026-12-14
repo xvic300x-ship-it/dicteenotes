@@ -41,6 +41,14 @@
     staffSvg: document.getElementById("staff-svg"),
     staffTarget: document.getElementById("staff-target"),
     staffFeedback: document.getElementById("staff-feedback"),
+    subtabs: [...document.querySelectorAll(".subtab")],
+    staffSingle: document.getElementById("staff-single"),
+    staffMelody: document.getElementById("staff-melody"),
+    staffSvgMelody: document.getElementById("staff-svg-melody"),
+    melodyProgress: document.getElementById("melody-progress"),
+    melodyFeedback: document.getElementById("melody-feedback"),
+    melodyAnswers: document.getElementById("melody-answers"),
+    newMelodyBtn: document.getElementById("new-melody-btn"),
     footerHints: document.getElementById("footer-hints"),
     score: document.getElementById("stat-score"),
     streak: document.getElementById("stat-streak"),
@@ -55,6 +63,8 @@
 
   let audioState = { current: null, answered: true };
   let staffState = { target: null, answered: true };
+  let staffSub = "single";
+  let melodyState = { notes: [], index: 0, done: true };
   let store = loadStore();
 
   function loadStore() {
@@ -117,7 +127,7 @@
       tab.setAttribute("aria-selected", active);
     });
     if (next === "audio") refreshButtons();
-    else newStaffRound();
+    else setStaffSub(staffSub);
     updateStats();
   }
 
@@ -285,7 +295,7 @@
     }, 1600);
   }
 
-  /* ---------- staff mode ---------- */
+  /* ---------- staff: single-note mode ---------- */
 
   function staffLabel(pos) {
     const letter = pos.name[0];
@@ -410,11 +420,201 @@
     }, 1500);
   }
 
+  /* ---------- staff: melody mode ---------- */
+
+  function buildMelodyStaff() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 560 220");
+
+    for (let i = 0; i < 5; i++) {
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", 20);
+      line.setAttribute("x2", 540);
+      line.setAttribute("y1", 60 + i * 20);
+      line.setAttribute("y2", 60 + i * 20);
+      line.setAttribute("stroke", "#aab0c8");
+      line.setAttribute("stroke-width", 1.5);
+      svg.appendChild(line);
+    }
+
+    const barline = document.createElementNS(SVG_NS, "line");
+    barline.setAttribute("x1", 540);
+    barline.setAttribute("x2", 540);
+    barline.setAttribute("y1", 60);
+    barline.setAttribute("y2", 140);
+    barline.setAttribute("stroke", "#aab0c8");
+    barline.setAttribute("stroke-width", 2.5);
+    svg.appendChild(barline);
+
+    const clef = document.createElementNS(SVG_NS, "text");
+    clef.setAttribute("x", 32);
+    clef.setAttribute("y", 141);
+    clef.setAttribute("font-size", 108);
+    clef.setAttribute("fill", "#e8eaf2");
+    clef.setAttribute("font-family", "Georgia, 'Times New Roman', serif");
+    clef.textContent = "\u{1D11E}";
+    svg.appendChild(clef);
+
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute("id", "melody-notes");
+    svg.appendChild(group);
+
+    els.staffSvgMelody.innerHTML = "";
+    els.staffSvgMelody.appendChild(svg);
+  }
+
+  function drawSharpSign(group, x, y) {
+    const sharp = document.createElementNS(SVG_NS, "text");
+    sharp.setAttribute("x", x - 34);
+    sharp.setAttribute("y", y + 8);
+    sharp.setAttribute("font-size", 26);
+    sharp.setAttribute("fill", "#e8eaf2");
+    sharp.setAttribute("font-family", "Georgia, 'Times New Roman', serif");
+    sharp.textContent = "\u266F";
+    group.appendChild(sharp);
+  }
+
+  function renderMelody() {
+    const group = els.staffSvgMelody.querySelector("#melody-notes");
+    group.innerHTML = "";
+    melodyState.notes.forEach((n, i) => {
+      const x = 120 + i * 44;
+      if (n.sharp) drawSharpSign(group, x, n.y);
+      if (n.y === 160) {
+        const ledger = document.createElementNS(SVG_NS, "line");
+        ledger.setAttribute("x1", x - 16);
+        ledger.setAttribute("x2", x + 16);
+        ledger.setAttribute("y1", 160);
+        ledger.setAttribute("y2", 160);
+        ledger.setAttribute("stroke", "#aab0c8");
+        ledger.setAttribute("stroke-width", 1.5);
+        group.appendChild(ledger);
+      }
+      const head = document.createElementNS(SVG_NS, "ellipse");
+      head.setAttribute("cx", x);
+      head.setAttribute("cy", n.y);
+      head.setAttribute("rx", 13);
+      head.setAttribute("ry", 9.5);
+      head.setAttribute("transform", "rotate(-18 " + x + " " + n.y + ")");
+      if (i < melodyState.index) {
+        head.setAttribute("fill", "#22c55e");
+        head.setAttribute("opacity", 0.75);
+      } else if (i === melodyState.index && !melodyState.done) {
+        head.setAttribute("fill", "#38bdf8");
+        head.setAttribute("stroke", "#ffffff");
+        head.setAttribute("stroke-width", 2);
+      } else {
+        head.setAttribute("fill", "#565d78");
+      }
+      group.appendChild(head);
+    });
+    els.melodyProgress.textContent = melodyState.done
+      ? "Terminé ! 🎉"
+      : "Note " + (melodyState.index + 1) + "/" + melodyState.notes.length;
+  }
+
+  function generateMelody() {
+    const length = 4 + Math.floor(Math.random() * 5);
+    let idx = Math.floor(Math.random() * STAFF_POSITIONS.length);
+    const notes = [];
+    for (let i = 0; i < length; i++) {
+      const pos = STAFF_POSITIONS[idx];
+      const letter = pos.name[0];
+      const sharp =
+        Math.random() < 0.25 && letter !== "E" && letter !== "B";
+      notes.push({ name: pos.name, letter, sharp, y: pos.y });
+      const step = [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)];
+      idx = Math.min(STAFF_POSITIONS.length - 1, Math.max(0, idx + step));
+    }
+    return notes;
+  }
+
+  function newMelody() {
+    melodyState = { notes: generateMelody(), index: 0, done: false };
+    els.melodyFeedback.textContent = "";
+    els.melodyFeedback.className = "feedback";
+    renderMelody();
+  }
+
+  function melodyButtonLabel(note) {
+    return els.namingMode.value === "letters"
+      ? note.sharp ? note.letter + "#" : note.letter
+      : note.sharp ? note.solfege + "#" : note.solfege;
+  }
+
+  function melodyAnswer(note) {
+    if (staffSub !== "melody" || melodyState.done) return;
+    const current = melodyState.notes[melodyState.index];
+    const isCorrect = note.letter === current.letter && note.sharp === current.sharp;
+
+    bumpStats(isCorrect);
+    if (isCorrect) {
+      melodyState.index += 1;
+      if (melodyState.index >= melodyState.notes.length) {
+        melodyState.done = true;
+        renderMelody();
+        els.melodyFeedback.textContent = "🎉 Partition terminée, bravo !";
+        els.melodyFeedback.className = "feedback correct";
+        setTimeout(() => {
+          if (staffSub === "melody" && melodyState.done) newMelody();
+        }, 1400);
+      } else {
+        renderMelody();
+        els.melodyFeedback.textContent =
+          "✅ " + melodyButtonLabel(note) + " — continue !";
+        els.melodyFeedback.className = "feedback correct";
+      }
+    } else {
+      els.melodyFeedback.textContent =
+        "❌ Ce n'est pas " + melodyButtonLabel(note) + "… réessaie !";
+      els.melodyFeedback.className = "feedback wrong";
+      const btn = els.melodyAnswers.querySelector(
+        '[data-key="' + NOTES.indexOf(note) + '"]'
+      );
+      if (btn) {
+        btn.classList.remove("flash");
+        void btn.offsetWidth;
+        btn.classList.add("flash");
+      }
+    }
+  }
+
+  function buildMelodyAnswers() {
+    els.melodyAnswers.innerHTML = "";
+    NOTES.forEach((note) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.dataset.key = NOTES.indexOf(note);
+      btn.innerHTML =
+        "<span>" + melodyButtonLabel(note) + "</span>" +
+        "<small>" + (els.namingMode.value === "letters" ? note.solfege : note.letter) + "</small>";
+      btn.addEventListener("click", () => melodyAnswer(note));
+      els.melodyAnswers.appendChild(btn);
+    });
+  }
+
+  function setStaffSub(sub) {
+    staffSub = sub;
+    els.staffSingle.classList.toggle("hidden", sub !== "single");
+    els.staffMelody.classList.toggle("hidden", sub !== "melody");
+    els.subtabs.forEach((t) =>
+      t.classList.toggle("active", t.dataset.staffMode === sub)
+    );
+    if (sub === "single") newStaffRound();
+    else newMelody();
+  }
+
   /* ---------- wiring ---------- */
 
   els.tabs.forEach((tab) =>
     tab.addEventListener("click", () => setMode(tab.dataset.mode))
   );
+
+  els.subtabs.forEach((tab) =>
+    tab.addEventListener("click", () => setStaffSub(tab.dataset.staffMode))
+  );
+
+  els.newMelodyBtn.addEventListener("click", newMelody);
 
   els.playBtn.addEventListener("click", () => {
     if (audioState.answered) newRound();
@@ -433,6 +633,7 @@
 
   els.namingMode.addEventListener("change", () => {
     renderAnswers();
+    buildMelodyAnswers();
     if (staffState.target) els.staffTarget.textContent = staffLabel(staffState.target);
   });
 
@@ -451,13 +652,21 @@
     }
     const num = parseInt(e.key, 10);
     if (!isNaN(num)) {
-      const pool = NOTES.filter((n) => els.chromatic.checked || !n.sharp);
-      const btn = document.querySelectorAll(".answer-btn")[(num + 9) % 10];
-      if (btn && num >= 1 && num <= Math.min(9, pool.length)) btn.click();
+      const index = (num + 9) % 10;
+      if (mode === "audio") {
+        const pool = NOTES.filter((n) => els.chromatic.checked || !n.sharp);
+        const btn = document.querySelectorAll(".answer-btn")[index];
+        if (btn && num >= 1 && num <= Math.min(9, pool.length)) btn.click();
+      } else if (staffSub === "melody" && num >= 1 && num <= 9) {
+        const btn = els.melodyAnswers.querySelectorAll(".answer-btn")[index];
+        if (btn) btn.click();
+      }
     }
   });
 
   buildStaff();
+  buildMelodyStaff();
+  buildMelodyAnswers();
   renderAnswers();
   updateStats();
 })();

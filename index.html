@@ -55,14 +55,34 @@
     </section>
 
     <section id="mode-staff" class="hidden">
-      <section class="stage">
-        <div class="staff-prompt">
-          Clique sur <span id="staff-target" class="staff-target">…</span>
-        </div>
-        <div id="staff-svg" class="staff-svg" title="Clique sur la ligne ou l'interligne de la note"></div>
-        <p class="staff-legend">Portée en clé de sol · <sub>4</sub> = octave du Do médium · de Do₄ (sous la portée) à Fa₅ (ligne du haut)</p>
-        <div id="staff-feedback" class="feedback" role="status"></div>
-      </section>
+      <div class="subtabs">
+        <button class="subtab active" data-staff-mode="single">Note isolée</button>
+        <button class="subtab" data-staff-mode="melody">Mini partition</button>
+      </div>
+
+      <div id="staff-single">
+        <section class="stage">
+          <div class="staff-prompt">
+            Clique sur <span id="staff-target" class="staff-target">…</span>
+          </div>
+          <div id="staff-svg" class="staff-svg" title="Clique sur la ligne ou l'interligne de la note"></div>
+          <p class="staff-legend">Portée en clé de sol · <sub>4</sub> = octave du Do médium · de Do₄ (sous la portée) à Fa₅ (ligne du haut)</p>
+          <div id="staff-feedback" class="feedback" role="status"></div>
+        </section>
+      </div>
+
+      <div id="staff-melody" class="hidden">
+        <section class="stage">
+          <div class="melody-header">
+            <span id="melody-progress" class="melody-progress">…</span>
+            <button id="new-melody-btn" class="replay-btn" title="Tirer une nouvelle partition">🎵 Nouvelle partition</button>
+          </div>
+          <div id="staff-svg-melody" class="staff-svg"></div>
+          <p class="staff-legend">Nomme la note qui brille en bleu · les dièses ♯ sont parfois affichés devant la note</p>
+          <div id="melody-feedback" class="feedback" role="status"></div>
+        </section>
+        <section id="melody-answers" class="answers" aria-label="Réponses possibles"></section>
+      </div>
     </section>
 
     <section class="stats">
