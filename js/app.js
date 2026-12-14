@@ -41,7 +41,7 @@
     staffSvg: document.getElementById("staff-svg"),
     staffTarget: document.getElementById("staff-target"),
     staffFeedback: document.getElementById("staff-feedback"),
-    subtabs: [...document.querySelectorAll(".subtab")],
+    subtabs: [...document.querySelectorAll('.subtab[data-staff-mode]')],
     staffSingle: document.getElementById("staff-single"),
     staffMelody: document.getElementById("staff-melody"),
     staffSvgMelody: document.getElementById("staff-svg-melody"),
@@ -49,6 +49,23 @@
     melodyFeedback: document.getElementById("melody-feedback"),
     melodyAnswers: document.getElementById("melody-answers"),
     newMelodyBtn: document.getElementById("new-melody-btn"),
+    ivSubtabs: [...document.querySelectorAll(".subtab[data-iv-mode]")],
+    modeIntervals: document.getElementById("mode-intervals"),
+    ivRootSelect: document.getElementById("iv-root-select"),
+    ivTable: document.getElementById("iv-table"),
+    ivNameFrom: document.getElementById("iv-name-from"),
+    ivNameTo: document.getElementById("iv-name-to"),
+    ivNameFeedback: document.getElementById("iv-name-feedback"),
+    ivNameAnswers: document.getElementById("iv-name-answers"),
+    ivBuildInterval: document.getElementById("iv-build-interval"),
+    ivBuildRoot: document.getElementById("iv-build-root"),
+    ivBuildFeedback: document.getElementById("iv-build-feedback"),
+    ivBuildAnswers: document.getElementById("iv-build-answers"),
+    ivEarPlay: document.getElementById("iv-ear-play"),
+    ivEarReplay: document.getElementById("iv-ear-replay"),
+    ivEarRoot: document.getElementById("iv-ear-root"),
+    ivEarFeedback: document.getElementById("iv-ear-feedback"),
+    ivEarAnswers: document.getElementById("iv-ear-answers"),
     footerHints: document.getElementById("footer-hints"),
     score: document.getElementById("stat-score"),
     streak: document.getElementById("stat-streak"),
@@ -68,7 +85,11 @@
   let store = loadStore();
 
   function loadStore() {
-    const fresh = { audio: { ...FRESH_STATS }, staff: { ...FRESH_STATS } };
+    const fresh = {
+    audio: { ...FRESH_STATS },
+    staff: { ...FRESH_STATS },
+    intervals: { ...FRESH_STATS },
+  };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fresh;
@@ -121,13 +142,15 @@
     mode = next;
     els.modeAudio.classList.toggle("hidden", next !== "audio");
     els.modeStaff.classList.toggle("hidden", next !== "staff");
+    els.modeIntervals.classList.toggle("hidden", next !== "intervals");
     els.tabs.forEach((tab) => {
       const active = tab.dataset.mode === next;
       tab.classList.toggle("active", active);
       tab.setAttribute("aria-selected", active);
     });
     if (next === "audio") refreshButtons();
-    else setStaffSub(staffSub);
+    else if (next === "staff") setStaffSub(staffSub);
+    else setIvSub(ivSub);
     updateStats();
   }
 
@@ -693,6 +716,286 @@
     else newMelody();
   }
 
+  /* ---------- intervals mode ---------- */
+
+  const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+  const LETTER_SEMIS = [2, 2, 1, 2, 2, 2, 1];
+  const LETTER_BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+  const INTERVALS = [
+    { name: "Seconde mineure", degree: 2, semis: 1 },
+    { name: "Seconde majeure", degree: 2, semis: 2 },
+    { name: "Tierce mineure", degree: 3, semis: 3 },
+    { name: "Tierce majeure", degree: 3, semis: 4 },
+    { name: "Quarte juste", degree: 4, semis: 5 },
+    { name: "Triton", degree: 4, semis: 6 },
+    { name: "Quinte juste", degree: 5, semis: 7 },
+    { name: "Sixte mineure", degree: 6, semis: 8 },
+    { name: "Sixte majeure", degree: 6, semis: 9 },
+    { name: "Septième mineure", degree: 7, semis: 10 },
+    { name: "Septième majeure", degree: 7, semis: 11 },
+    { name: "Octave juste", degree: 8, semis: 12 },
+  ];
+
+  let ivSub = "learn";
+  let ivState = { root: NOTES[0], interval: INTERVALS[2], token: 0 };
+  let ivPlayToken = 0;
+
+  function letterDistance(li, steps) {
+    let d = 0;
+    for (let k = 0; k < steps; k++) d += LETTER_SEMIS[(li + k) % 7];
+    return d;
+  }
+
+  function computeTarget(rootNote, interval) {
+    const li = LETTERS.indexOf(rootNote.letter);
+    const targetLi = (li + interval.degree - 1) % 7;
+    const dist = letterDistance(li, interval.degree - 1);
+    const alter = interval.semis - dist;
+    const octaveUp = li + interval.degree - 1 >= 7 ? 1 : 0;
+    return { letter: LETTERS[targetLi], alter, octaveUp };
+  }
+
+  function pitchClassOf(letter, alter) {
+    return (((LETTER_BASE[letter] + alter) % 12) + 12) % 12;
+  }
+
+  function intervalNoteLabel(letter, alter) {
+    const acc = alter > 0 ? "#".repeat(alter) : "b".repeat(-alter);
+    if (els.namingMode.value === "letters") return letter + acc;
+    return SOLFEGE[letter] + acc;
+  }
+
+  function noteName(note) {
+    if (els.namingMode.value === "letters") {
+      return note.sharp ? note.letter + "#" : note.letter;
+    }
+    return note.sharp ? note.solfege + "#" : note.solfege;
+  }
+
+  function rootMidi(note) {
+    return 48 + NOTES.indexOf(note);
+  }
+
+  function targetMidiOf(rootNote, interval) {
+    const t = computeTarget(rootNote, interval);
+    return 12 * (3 + t.octaveUp + 1) + LETTER_BASE[t.letter] + t.alter;
+  }
+
+  function tonesLabel(semis) {
+    if (semis === 1) return "½ ton";
+    const whole = Math.floor(semis / 2);
+    const half = semis % 2;
+    return whole + (half ? "½" : "") + " ton" + (whole > 1 || half ? "s" : "");
+  }
+
+  function playInterval(m1, m2) {
+    const token = ++ivPlayToken;
+    playNote(m1);
+    setTimeout(() => {
+      if (token === ivPlayToken) playNote(m2);
+    }, 750);
+  }
+
+  function buildIvRootSelect() {
+    els.ivRootSelect.innerHTML = "";
+    NOTES.forEach((note, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = noteName(note);
+      els.ivRootSelect.appendChild(opt);
+    });
+  }
+
+  function renderIvTable() {
+    const root = NOTES[parseInt(els.ivRootSelect.value, 10) || 0];
+    els.ivTable.innerHTML = "";
+
+    const header = document.createElement("div");
+    header.className = "iv-row header";
+    header.innerHTML =
+      "<span>Intervalle</span><span>Demi-tons</span>" +
+      '<span class="iv-tones">Tons</span><span>Notes</span><span></span>';
+    els.ivTable.appendChild(header);
+
+    INTERVALS.forEach((iv) => {
+      const t = computeTarget(root, iv);
+      const row = document.createElement("div");
+      row.className = "iv-row";
+      row.innerHTML =
+        '<span class="iv-name">' + iv.name + "</span>" +
+        "<span>" + iv.semis + (iv.semis > 1 ? " demi-tons" : " demi-ton") + "</span>" +
+        '<span class="iv-tones">' + tonesLabel(iv.semis) + "</span>" +
+        '<span class="iv-notes">' + noteName(root) + " → " + intervalNoteLabel(t.letter, t.alter) + "</span>";
+      const btn = document.createElement("button");
+      btn.className = "iv-play";
+      btn.title = "Écouter";
+      btn.textContent = "🔊";
+      btn.addEventListener("click", () =>
+        playInterval(rootMidi(root), targetMidiOf(root, iv))
+      );
+      row.appendChild(btn);
+      els.ivTable.appendChild(row);
+    });
+  }
+
+  function buildIvNameAnswers() {
+    els.ivNameAnswers.innerHTML = "";
+    INTERVALS.forEach((iv, i) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.dataset.key = i;
+      btn.innerHTML =
+        "<span>" + iv.name + "</span>" +
+        "<small>" + iv.semis + " demi-ton" + (iv.semis > 1 ? "s" : "") + "</small>";
+      btn.addEventListener("click", () => ivNameAnswer(i));
+      els.ivNameAnswers.appendChild(btn);
+    });
+  }
+
+  function newIvName() {
+    ivState = {
+      root: NOTES[Math.floor(Math.random() * NOTES.length)],
+      interval: INTERVALS[Math.floor(Math.random() * INTERVALS.length)],
+      token: ivState.token + 1,
+    };
+    const t = computeTarget(ivState.root, ivState.interval);
+    els.ivNameFrom.textContent = noteName(ivState.root);
+    els.ivNameTo.textContent = intervalNoteLabel(t.letter, t.alter);
+    els.ivNameFeedback.textContent = "";
+    els.ivNameFeedback.className = "feedback";
+  }
+
+  function ivNameAnswer(index) {
+    if (ivSub !== "name") return;
+    const token = ivState.token;
+    const isCorrect = INTERVALS[index] === ivState.interval;
+    bumpStats(isCorrect);
+    if (isCorrect) {
+      els.ivNameFeedback.textContent = "✅ Exact ! " + ivState.interval.name + " = " + ivState.interval.semis + " demi-ton" + (ivState.interval.semis > 1 ? "s" : "");
+      els.ivNameFeedback.className = "feedback correct";
+      setTimeout(() => {
+        if (ivSub === "name" && ivState.token === token) newIvName();
+      }, 1300);
+    } else {
+      els.ivNameFeedback.textContent = "❌ Ce n'est pas " + INTERVALS[index].name.toLowerCase() + "… réessaie !";
+      els.ivNameFeedback.className = "feedback wrong";
+    }
+  }
+
+  function buildIvBuildAnswers() {
+    els.ivBuildAnswers.innerHTML = "";
+    NOTES.forEach((note) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.dataset.key = NOTES.indexOf(note);
+      btn.innerHTML =
+        "<span>" + noteName(note) + "</span>" +
+        "<small>" + (els.namingMode.value === "letters" ? note.solfege : note.letter) + "</small>";
+      btn.addEventListener("click", () => ivBuildAnswer(note));
+      els.ivBuildAnswers.appendChild(btn);
+    });
+  }
+
+  function newIvBuild() {
+    ivState = {
+      root: NOTES[Math.floor(Math.random() * NOTES.length)],
+      interval: INTERVALS[Math.floor(Math.random() * INTERVALS.length)],
+      token: ivState.token + 1,
+    };
+    els.ivBuildInterval.textContent = ivState.interval.name.toLowerCase();
+    els.ivBuildRoot.textContent = noteName(ivState.root);
+    els.ivBuildFeedback.textContent = "";
+    els.ivBuildFeedback.className = "feedback";
+  }
+
+  function ivBuildAnswer(note) {
+    if (ivSub !== "build") return;
+    const token = ivState.token;
+    const t = computeTarget(ivState.root, ivState.interval);
+    const isCorrect = pitchClassOf(t.letter, t.alter) === pitchClassOf(note.letter, note.sharp ? 1 : 0);
+    bumpStats(isCorrect);
+    const expected = intervalNoteLabel(t.letter, t.alter);
+    if (isCorrect) {
+      const clicked = noteName(note);
+      els.ivBuildFeedback.textContent =
+        "✅ Exact ! " + expected + (clicked !== expected ? " (" + clicked + ")" : "");
+      els.ivBuildFeedback.className = "feedback correct";
+      setTimeout(() => {
+        if (ivSub === "build" && ivState.token === token) newIvBuild();
+      }, 1400);
+    } else {
+      els.ivBuildFeedback.textContent = "❌ Ce n'est pas " + noteName(note) + "… réessaie !";
+      els.ivBuildFeedback.className = "feedback wrong";
+    }
+  }
+
+  function buildIvEarAnswers() {
+    els.ivEarAnswers.innerHTML = "";
+    INTERVALS.forEach((iv, i) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.dataset.key = i;
+      btn.innerHTML =
+        "<span>" + iv.name + "</span>" +
+        "<small>" + iv.semis + " demi-ton" + (iv.semis > 1 ? "s" : "") + "</small>";
+      btn.addEventListener("click", () => ivEarAnswer(i));
+      els.ivEarAnswers.appendChild(btn);
+    });
+  }
+
+  function newIvEar(autoplay) {
+    ivState = {
+      root: NOTES[Math.floor(Math.random() * NOTES.length)],
+      interval: INTERVALS[Math.floor(Math.random() * INTERVALS.length)],
+      token: ivState.token + 1,
+    };
+    els.ivEarRoot.textContent = noteName(ivState.root);
+    els.ivEarFeedback.textContent = "";
+    els.ivEarFeedback.className = "feedback";
+    if (autoplay !== false) {
+      const token = ivState.token;
+      setTimeout(() => {
+        if (ivSub === "ear" && ivState.token === token) playCurrentInterval();
+      }, 350);
+    }
+  }
+
+  function playCurrentInterval() {
+    playInterval(rootMidi(ivState.root), targetMidiOf(ivState.root, ivState.interval));
+  }
+
+  function ivEarAnswer(index) {
+    if (ivSub !== "ear") return;
+    const token = ivState.token;
+    const isCorrect = INTERVALS[index] === ivState.interval;
+    bumpStats(isCorrect);
+    if (isCorrect) {
+      els.ivEarFeedback.textContent = "✅ Exact ! C'était " + ivState.interval.name.toLowerCase() + " (" + ivState.interval.semis + " demi-ton" + (ivState.interval.semis > 1 ? "s" : "") + ")";
+      els.ivEarFeedback.className = "feedback correct";
+      setTimeout(() => {
+        if (ivSub === "ear" && ivState.token === token) newIvEar();
+      }, 1400);
+    } else {
+      els.ivEarFeedback.textContent = "❌ Ce n'est pas " + INTERVALS[index].name.toLowerCase() + "… réécoute !";
+      els.ivEarFeedback.className = "feedback wrong";
+    }
+  }
+
+  function setIvSub(sub) {
+    ivSub = sub;
+    ["learn", "name", "build", "ear"].forEach((s) => {
+      document.getElementById("iv-" + s).classList.toggle("hidden", s !== sub);
+    });
+    els.ivSubtabs.forEach((t) =>
+      t.classList.toggle("active", t.dataset.ivMode === sub)
+    );
+    if (sub === "learn") renderIvTable();
+    else if (sub === "name") newIvName();
+    else if (sub === "build") newIvBuild();
+    else newIvEar();
+  }
+
   /* ---------- wiring ---------- */
 
   els.tabs.forEach((tab) =>
@@ -704,6 +1007,15 @@
   );
 
   els.newMelodyBtn.addEventListener("click", newMelody);
+
+  els.ivSubtabs.forEach((tab) =>
+    tab.addEventListener("click", () => setIvSub(tab.dataset.ivMode))
+  );
+
+  els.ivRootSelect.addEventListener("change", renderIvTable);
+
+  els.ivEarPlay.addEventListener("click", playCurrentInterval);
+  els.ivEarReplay.addEventListener("click", playCurrentInterval);
 
   els.playBtn.addEventListener("click", () => {
     if (audioState.answered) newRound();
@@ -723,7 +1035,21 @@
   els.namingMode.addEventListener("change", () => {
     renderAnswers();
     buildMelodyAnswers();
+    buildIvRootSelect();
+    buildIvBuildAnswers();
     if (staffState.target) els.staffTarget.textContent = staffLabel(staffState.target);
+    if (ivSub === "learn") renderIvTable();
+    if (ivSub === "name") {
+      const t = computeTarget(ivState.root, ivState.interval);
+      els.ivNameFrom.textContent = noteName(ivState.root);
+      els.ivNameTo.textContent = intervalNoteLabel(t.letter, t.alter);
+    }
+    if (ivSub === "build") {
+      els.ivBuildRoot.textContent = noteName(ivState.root);
+    }
+    if (ivSub === "ear") {
+      els.ivEarRoot.textContent = noteName(ivState.root);
+    }
   });
 
   els.chromatic.addEventListener("change", renderAnswers);
@@ -748,7 +1074,7 @@
         const pool = NOTES.filter((n) => els.chromatic.checked || !n.sharp);
         const btn = els.answers.querySelectorAll(".answer-btn")[index];
         if (btn && num >= 1 && num <= Math.min(9, pool.length)) btn.click();
-      } else if (staffSub === "melody" && num >= 1 && num <= 9) {
+      } else if (mode === "staff" && staffSub === "melody" && num >= 1 && num <= 9) {
         const btn = els.melodyAnswers.querySelectorAll(".answer-btn")[index];
         if (btn) btn.click();
       }
@@ -759,5 +1085,9 @@
   buildMelodyStaff();
   buildMelodyAnswers();
   renderAnswers();
+  buildIvRootSelect();
+  buildIvNameAnswers();
+  buildIvBuildAnswers();
+  buildIvEarAnswers();
   updateStats();
 })();

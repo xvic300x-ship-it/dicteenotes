@@ -16,6 +16,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-mode="audio" role="tab" aria-selected="true">🔊 Dictée audio</button>
       <button class="tab" data-mode="staff" role="tab" aria-selected="false">🎼 Lecture de partition</button>
+      <button class="tab" data-mode="intervals" role="tab" aria-selected="false">🎯 Intervalles</button>
     </nav>
 
     <section id="mode-audio">
@@ -82,6 +83,54 @@
           <div id="melody-feedback" class="feedback" role="status"></div>
         </section>
         <section id="melody-answers" class="answers" aria-label="Réponses possibles"></section>
+      </div>
+    </section>
+
+    <section id="mode-intervals" class="hidden">
+      <div class="subtabs">
+        <button class="subtab active" data-iv-mode="learn">📚 Apprendre</button>
+        <button class="subtab" data-iv-mode="name">📝 Nommer</button>
+        <button class="subtab" data-iv-mode="build">🧩 Construire</button>
+        <button class="subtab" data-iv-mode="ear">👂 À l'oreille</button>
+      </div>
+
+      <div id="iv-learn">
+        <section class="controls">
+          <label class="control">
+            <span>Note de départ</span>
+            <select id="iv-root-select"></select>
+          </label>
+        </section>
+        <section class="stage">
+          <div id="iv-table" class="iv-table"></div>
+          <p class="staff-legend">1 ton = 2 demi-tons · « juste » = parfaite (quarte, quinte, octave) · le triton coupe la gamme en deux</p>
+        </section>
+      </div>
+
+      <div id="iv-name" class="hidden">
+        <section class="stage">
+          <div class="iv-question">De <span id="iv-name-from" class="staff-target">…</span> à <span id="iv-name-to" class="staff-target">…</span> — quel intervalle&nbsp;?</div>
+          <div id="iv-name-feedback" class="feedback" role="status"></div>
+        </section>
+        <section id="iv-name-answers" class="answers" aria-label="Intervalles possibles"></section>
+      </div>
+
+      <div id="iv-build" class="hidden">
+        <section class="stage">
+          <div class="iv-question">Quelle note est la <span id="iv-build-interval" class="staff-target">…</span> de <span id="iv-build-root" class="staff-target">…</span>&nbsp;?</div>
+          <div id="iv-build-feedback" class="feedback" role="status"></div>
+        </section>
+        <section id="iv-build-answers" class="answers" aria-label="Notes possibles"></section>
+      </div>
+
+      <div id="iv-ear" class="hidden">
+        <section class="stage">
+          <button id="iv-ear-play" class="play-btn" title="Jouer les deux notes (barre d'espace)"><span>🔊</span><span>Écouter l'intervalle</span></button>
+          <button id="iv-ear-replay" class="replay-btn">🔁 Rejouer</button>
+          <div class="iv-question">Depuis <span id="iv-ear-root" class="staff-target">…</span>, quel intervalle entends-tu&nbsp;?</div>
+          <div id="iv-ear-feedback" class="feedback" role="status"></div>
+        </section>
+        <section id="iv-ear-answers" class="answers" aria-label="Intervalles possibles"></section>
       </div>
     </section>
 
