@@ -463,50 +463,62 @@
     els.staffSvgMelody.appendChild(svg);
   }
 
-  function drawSharpSign(group, x, y) {
+  function drawSharpSign(group, x, y, color) {
     const sharp = document.createElementNS(SVG_NS, "text");
-    sharp.setAttribute("x", x - 34);
+    sharp.setAttribute("x", x - 32);
     sharp.setAttribute("y", y + 8);
-    sharp.setAttribute("font-size", 26);
-    sharp.setAttribute("fill", "#e8eaf2");
+    sharp.setAttribute("font-size", 27);
+    sharp.setAttribute("fill", color || "#e8eaf2");
     sharp.setAttribute("font-family", "Georgia, 'Times New Roman', serif");
     sharp.textContent = "\u266F";
     group.appendChild(sharp);
+  }
+
+  function drawMelodyNote(group, x, n, color, current) {
+    if (n.sharp) drawSharpSign(group, x, n.y, color);
+    if (n.y === 160) {
+      const ledger = document.createElementNS(SVG_NS, "line");
+      ledger.setAttribute("x1", x - 15);
+      ledger.setAttribute("x2", x + 15);
+      ledger.setAttribute("y1", 160);
+      ledger.setAttribute("y2", 160);
+      ledger.setAttribute("stroke", "#aab0c8");
+      ledger.setAttribute("stroke-width", 1.5);
+      group.appendChild(ledger);
+    }
+
+    const stemDown = n.y <= 100;
+    const stem = document.createElementNS(SVG_NS, "line");
+    stem.setAttribute("x1", x + (stemDown ? -9.5 : 9.5));
+    stem.setAttribute("x2", x + (stemDown ? -9.5 : 9.5));
+    stem.setAttribute("y1", n.y);
+    stem.setAttribute("y2", n.y + (stemDown ? 40 : -40));
+    stem.setAttribute("stroke", color);
+    stem.setAttribute("stroke-width", 2);
+    group.appendChild(stem);
+
+    const head = document.createElementNS(SVG_NS, "ellipse");
+    head.setAttribute("cx", x);
+    head.setAttribute("cy", n.y);
+    head.setAttribute("rx", 10);
+    head.setAttribute("ry", 7);
+    head.setAttribute("fill", color);
+    head.setAttribute("transform", "rotate(-20 " + x + " " + n.y + ")");
+    if (current) {
+      head.setAttribute("stroke", "#ffffff");
+      head.setAttribute("stroke-width", 2);
+    }
+    group.appendChild(head);
   }
 
   function renderMelody() {
     const group = els.staffSvgMelody.querySelector("#melody-notes");
     group.innerHTML = "";
     melodyState.notes.forEach((n, i) => {
+      if (i > melodyState.index) return;
       const x = 120 + i * 44;
-      if (n.sharp) drawSharpSign(group, x, n.y);
-      if (n.y === 160) {
-        const ledger = document.createElementNS(SVG_NS, "line");
-        ledger.setAttribute("x1", x - 16);
-        ledger.setAttribute("x2", x + 16);
-        ledger.setAttribute("y1", 160);
-        ledger.setAttribute("y2", 160);
-        ledger.setAttribute("stroke", "#aab0c8");
-        ledger.setAttribute("stroke-width", 1.5);
-        group.appendChild(ledger);
-      }
-      const head = document.createElementNS(SVG_NS, "ellipse");
-      head.setAttribute("cx", x);
-      head.setAttribute("cy", n.y);
-      head.setAttribute("rx", 13);
-      head.setAttribute("ry", 9.5);
-      head.setAttribute("transform", "rotate(-18 " + x + " " + n.y + ")");
-      if (i < melodyState.index) {
-        head.setAttribute("fill", "#22c55e");
-        head.setAttribute("opacity", 0.75);
-      } else if (i === melodyState.index && !melodyState.done) {
-        head.setAttribute("fill", "#38bdf8");
-        head.setAttribute("stroke", "#ffffff");
-        head.setAttribute("stroke-width", 2);
-      } else {
-        head.setAttribute("fill", "#565d78");
-      }
-      group.appendChild(head);
+      const isCurrent = i === melodyState.index && !melodyState.done;
+      drawMelodyNote(group, x, n, isCurrent ? "#38bdf8" : "#22c55e", isCurrent);
     });
     els.melodyProgress.textContent = melodyState.done
       ? "Terminé ! 🎉"
