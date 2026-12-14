@@ -148,18 +148,31 @@
     if (bufferCache.has(key)) return bufferCache.get(key);
 
     const sampleRate = ctx.sampleRate;
-    const duration = 1.6;
+    const t60 = 2.5 + 3 * Math.sqrt(110 / freq);
+    const duration = Math.min(4.5, Math.max(1.4, t60 * 0.75));
     const n = Math.floor(sampleRate * duration);
     const buffer = ctx.createBuffer(1, n, sampleRate);
     const data = buffer.getChannelData(0);
 
-    const period = sampleRate / freq;
-    const ringLen = Math.floor(period);
+    const ringLen = Math.max(2, Math.floor(sampleRate / freq));
     const ring = new Float32Array(ringLen);
-    for (let i = 0; i < ringLen; i++) ring[i] = Math.random() * 2 - 1;
+
+    const alpha =
+      1 - Math.exp((-2 * Math.PI * Math.min(freq * 10, 6000)) / sampleRate);
+    let lp = 0;
+    for (let i = 0; i < ringLen; i++) {
+      lp += alpha * (Math.random() * 2 - 1 - lp);
+      ring[i] = lp;
+    }
+    let mean = 0;
+    for (let i = 0; i < ringLen; i++) mean += ring[i];
+    mean /= ringLen;
+    for (let i = 0; i < ringLen; i++) ring[i] -= mean;
+
+    const periodDecay = Math.pow(10, (-3 / freq) / t60);
+    const decay = Math.pow(periodDecay, 1 / ringLen);
 
     let idx = 0;
-    const decay = 0.996;
     for (let i = 0; i < n; i++) {
       const next = (idx + 1) % ringLen;
       ring[idx] = decay * 0.5 * (ring[idx] + ring[next]);
@@ -167,24 +180,88 @@
       idx = next;
     }
 
+    let peak = 0;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(data[i]));
+    if (peak > 0) {
+      const scale = 0.45 / peak;
+      for (let i = 0; i < n; i++) data[i] *= scale;
+    }
+
     bufferCache.set(key, buffer);
     return buffer;
   }
 
+  let chainCache = null;
+
+  function getChain(ctx) {
+    if (chainCache && chainCache.ctx === ctx) return chainCache;
+
+    const master = ctx.createGain();
+    master.gain.value = 0.85;
+    master.connect(ctx.destination);
+
+    const body = ctx.createBiquadFilter();
+    body.type = "peaking";
+    body.frequency.value = 105;
+    body.Q.value = 1.2;
+    body.gain.value = 4;
+
+    const presence = ctx.createBiquadFilter();
+    presence.type = "peaking";
+    presence.frequency.value = 2600;
+    presence.Q.value = 1;
+    presence.gain.value = 2.5;
+
+    const soft = ctx.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 7200;
+    soft.Q.value = 0.7;
+
+    const sampleRate = ctx.sampleRate;
+    const irLen = Math.floor(sampleRate * 0.18);
+    const ir = ctx.createBuffer(2, irLen, sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < irLen; i++) {
+        lp += 0.25 * (Math.random() * 2 - 1 - lp);
+        d[i] = lp * Math.exp(-i / (sampleRate * 0.03));
+      }
+    }
+    const convolver = ctx.createConvolver();
+    convolver.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.22;
+    convolver.connect(wet);
+    wet.connect(master);
+
+    body.connect(presence);
+    presence.connect(soft);
+    soft.connect(master);
+    soft.connect(convolver);
+
+    chainCache = { ctx, input: body };
+    return chainCache;
+  }
+
   function playNote(midi) {
     const ctx = getAudioCtx();
+    const chain = getChain(ctx);
     const source = ctx.createBufferSource();
     source.buffer = pluckBuffer(ctx, midiToFreq(midi));
 
     const gain = ctx.createGain();
     const t = ctx.currentTime;
+    const dur = source.buffer.duration;
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.5, t + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    gain.gain.exponentialRampToValueAtTime(0.9, t + 0.005);
+    gain.gain.setValueAtTime(0.9, t + Math.max(0.05, dur - 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-    source.connect(gain).connect(ctx.destination);
+    source.connect(gain);
+    gain.connect(chain.input);
     source.start(t);
-    source.stop(t + 1.6);
+    source.stop(t + dur);
   }
 
   function noteLabel(note) {
