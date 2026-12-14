@@ -76,6 +76,9 @@
     ivEarRoot: document.getElementById("iv-ear-root"),
     ivEarFeedback: document.getElementById("iv-ear-feedback"),
     ivEarAnswers: document.getElementById("iv-ear-answers"),
+    ivSemisQuestion: document.getElementById("iv-semis-question"),
+    ivSemisFeedback: document.getElementById("iv-semis-feedback"),
+    ivSemisAnswers: document.getElementById("iv-semis-answers"),
     footerHints: document.getElementById("footer-hints"),
     score: document.getElementById("stat-score"),
     streak: document.getElementById("stat-streak"),
@@ -1023,7 +1026,7 @@
 
   function setIvSub(sub) {
     ivSub = sub;
-    ["learn", "name", "build", "ear"].forEach((s) => {
+    ["learn", "name", "build", "ear", "semitones"].forEach((s) => {
       document.getElementById("iv-" + s).classList.toggle("hidden", s !== sub);
     });
     els.ivSubtabs.forEach((t) =>
@@ -1032,7 +1035,80 @@
     if (sub === "learn") renderIvTable();
     else if (sub === "name") newIvName();
     else if (sub === "build") newIvBuild();
-    else newIvEar();
+    else if (sub === "ear") newIvEar();
+    else newIvSemis();
+  }
+
+  /* ---------- intervals: semitone-count game ---------- */
+
+  function buildSemisAnswers(qtype) {
+    els.ivSemisAnswers.innerHTML = "";
+    if (qtype === "toCount") {
+      for (let n = 1; n <= 12; n++) {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.dataset.key = n;
+        btn.innerHTML =
+          "<span>" + n + "</span>" +
+          "<small>" + (n === 1 ? "demi-ton" : "demi-tons") + "</small>";
+        btn.addEventListener("click", () => ivSemisAnswer(n));
+        els.ivSemisAnswers.appendChild(btn);
+      }
+    } else {
+      INTERVALS.forEach((iv, i) => {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.dataset.key = i;
+        btn.innerHTML =
+          "<span>" + iv.name + "</span>" +
+          "<small>" + iv.degree + "ᵉ degré</small>";
+        btn.addEventListener("click", () => ivSemisAnswer(iv));
+        els.ivSemisAnswers.appendChild(btn);
+      });
+    }
+  }
+
+  function newIvSemis() {
+    const qtype = Math.random() < 0.5 ? "toCount" : "toName";
+    const interval = INTERVALS[Math.floor(Math.random() * INTERVALS.length)];
+    ivState = { ...ivState, qtype, interval, token: ivState.token + 1 };
+    buildSemisAnswers(qtype);
+    if (qtype === "toCount") {
+      els.ivSemisQuestion.innerHTML =
+        'Combien de demi-tons dans <span class="staff-target">' +
+        interval.name + "</span> ?";
+    } else {
+      els.ivSemisQuestion.innerHTML =
+        '<span class="staff-target">' + interval.semis + " demi-ton" +
+        (interval.semis > 1 ? "s" : "") +
+        '</span> — quel intervalle ?';
+    }
+    els.ivSemisFeedback.textContent = "";
+    els.ivSemisFeedback.className = "feedback";
+  }
+
+  function ivSemisAnswer(choice) {
+    if (ivSub !== "semitones") return;
+    const token = ivState.token;
+    const interval = ivState.interval;
+    const isCorrect =
+      ivState.qtype === "toCount"
+        ? choice === interval.semis
+        : choice.semis === interval.semis;
+    bumpStats(isCorrect);
+    const assoc =
+      interval.name + " = " + interval.semis + " demi-ton" +
+      (interval.semis > 1 ? "s" : "") + " (" + tonesLabel(interval.semis) + ")";
+    if (isCorrect) {
+      els.ivSemisFeedback.textContent = "✅ " + assoc;
+      els.ivSemisFeedback.className = "feedback correct";
+      setTimeout(() => {
+        if (ivSub === "semitones" && ivState.token === token) newIvSemis();
+      }, 1400);
+    } else {
+      els.ivSemisFeedback.textContent = "❌ Non… réessaie !";
+      els.ivSemisFeedback.className = "feedback wrong";
+    }
   }
 
   /* ---------- wiring ---------- */
