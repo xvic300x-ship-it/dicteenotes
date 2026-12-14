@@ -15,7 +15,8 @@ Petit jeu d'entraînement à l'oreille musicale, fait pour les guitaristes : une
 - 🇫🇷 Nomination au choix : solfège (Do Ré Mi…) ou lettres (C D E…), avec les deux affichées sur les boutons
 - 🎼 Onglet « Lecture de partition » : le nom d'une note s'affiche (ex. Do₄) et tu dois cliquer au bon endroit sur une portée en clé de sol (bonne ligne ou bon interligne), de Do₄ à Fa₅
 - 🎵 Sous-mode « Mini partition » : les notes d'une courte mélodie (4 à 8 notes) s'affichent une par une, en notation réelle (hampe, dièse ♯, ligne supplémentaire), sans aucun son — nomme celle qui brille en bleu pour faire avancer la partition
-- 🎯 Onglet « Intervalles » : tableau d'apprentissage des 12 intervalles (demi-tons, tons, notes, audio) pour n'importe quelle note de départ, plus 3 quiz : nommer un intervalle entre deux notes écrites, construire l'intervalle d'une note donnée, et le reconnaître à l'oreille
+- 🎯 Onglet « Intervalles » : tableau d'apprentissage des 12 intervalles (numéros 1 → 2b…, demi-tons, tons, notes, audio) pour n'importe quelle note de départ, plus 3 quiz : nommer un intervalle entre deux notes écrites, construire l'intervalle d'une note donnée, et le reconnaître à l'oreille
+- 🔇 Mode « Sans son » : fiche éclair dans la dictée — la note s'affiche 1,3 s puis se cache, à retrouver de mémoire, pour s'entraîner en silence
 - 🏆 Score, série en cours, meilleure série et précision, sauvegardés localement (localStorage)
 - ⌨️ Raccourcis clavier (dictée audio) : `Espace` = nouvelle note, `R` = rejouer, `1–9` = répondre
 

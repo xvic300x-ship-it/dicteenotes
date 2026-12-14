@@ -1,6 +1,14 @@
 (() => {
   "use strict";
 
+  window.addEventListener("error", (e) => {
+    const box = document.getElementById("global-error");
+    if (box) {
+      box.textContent = "⚠️ Une erreur est survenue : " + e.message;
+      box.classList.remove("hidden");
+    }
+  });
+
   const NOTES = [
     { letter: "C", solfege: "Do",  sharp: false },
     { letter: "C", solfege: "Do",  sharp: true },
@@ -20,7 +28,7 @@
     (name, i) => ({ name, y: 60 + i * 10 })
   );
   const SOLFEGE = { C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
-  const SUBSCRIPTS = { 3: "₃", 4: "₄", 5: "₅" };
+  const SUBSCRIPTS = { 2: "₂", 3: "₃", 4: "₄", 5: "₅" };
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const STORAGE_KEY = "dicteenotes-stats";
@@ -33,6 +41,8 @@
     namingMode: document.getElementById("naming-mode"),
     octave: document.getElementById("octave"),
     chromatic: document.getElementById("chromatic"),
+    silent: document.getElementById("silent-mode"),
+    flashNote: document.getElementById("flash-note"),
     playBtn: document.getElementById("play-btn"),
     playLabel: document.getElementById("play-label"),
     replayBtn: document.getElementById("replay-btn"),
@@ -268,23 +278,42 @@
   }
 
   function playNote(midi) {
-    const ctx = getAudioCtx();
-    const chain = getChain(ctx);
-    const source = ctx.createBufferSource();
-    source.buffer = pluckBuffer(ctx, midiToFreq(midi));
+    try {
+      const ctx = getAudioCtx();
+      const chain = getChain(ctx);
+      const source = ctx.createBufferSource();
+      source.buffer = pluckBuffer(ctx, midiToFreq(midi));
 
-    const gain = ctx.createGain();
-    const t = ctx.currentTime;
-    const dur = source.buffer.duration;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.9, t + 0.005);
-    gain.gain.setValueAtTime(0.9, t + Math.max(0.05, dur - 0.25));
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const gain = ctx.createGain();
+      const t = ctx.currentTime;
+      const dur = source.buffer.duration;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.9, t + 0.005);
+      gain.gain.setValueAtTime(0.9, t + Math.max(0.05, dur - 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-    source.connect(gain);
-    gain.connect(chain.input);
-    source.start(t);
-    source.stop(t + dur);
+      source.connect(gain);
+      gain.connect(chain.input);
+      source.start(t);
+      source.stop(t + dur);
+    } catch (e) {
+      console.error("Lecture audio impossible :", e);
+    }
+  }
+
+  let flashTimer = null;
+
+  function flashCurrentNote() {
+    if (!audioState.current) return;
+    const midi = audioState.current.midi;
+    const octave = Math.floor(midi / 12) - 1;
+    els.flashNote.textContent =
+      noteLabel(audioState.current.note) + (SUBSCRIPTS[octave] || octave);
+    els.flashNote.classList.remove("hidden");
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      els.flashNote.classList.add("hidden");
+    }, 1300);
   }
 
   function noteLabel(note) {
@@ -355,9 +384,11 @@
     audioState.answered = false;
     els.feedback.textContent = "";
     els.feedback.className = "feedback";
-    els.playLabel.textContent = "Écouter la note";
+    els.playLabel.textContent = els.silent.checked ? "👁 Revoir la note" : "Écouter la note";
+    els.flashNote.classList.add("hidden");
     refreshButtons();
-    playNote(audioState.current.midi);
+    if (els.silent.checked) flashCurrentNote();
+    else playNote(audioState.current.midi);
   }
 
   function answer(note) {
@@ -751,7 +782,7 @@
     const li = LETTERS.indexOf(rootNote.letter);
     const targetLi = (li + interval.degree - 1) % 7;
     const dist = letterDistance(li, interval.degree - 1);
-    const alter = interval.semis - dist;
+    const alter = (rootNote.sharp ? 1 : 0) + interval.semis - dist;
     const octaveUp = li + interval.degree - 1 >= 7 ? 1 : 0;
     return { letter: LETTERS[targetLi], alter, octaveUp };
   }
@@ -780,6 +811,13 @@
   function targetMidiOf(rootNote, interval) {
     const t = computeTarget(rootNote, interval);
     return 12 * (3 + t.octaveUp + 1) + LETTER_BASE[t.letter] + t.alter;
+  }
+
+  function intervalNumber(rootNote, interval) {
+    const t = computeTarget(rootNote, interval);
+    const acc =
+      t.alter > 0 ? "#".repeat(t.alter) : t.alter < 0 ? "b".repeat(-t.alter) : "";
+    return "1 → " + interval.degree + acc;
   }
 
   function tonesLabel(semis) {
@@ -814,7 +852,7 @@
     const header = document.createElement("div");
     header.className = "iv-row header";
     header.innerHTML =
-      "<span>Intervalle</span><span>Demi-tons</span>" +
+      "<span>Intervalle</span><span>Numéro</span><span>Demi-tons</span>" +
       '<span class="iv-tones">Tons</span><span>Notes</span><span></span>';
     els.ivTable.appendChild(header);
 
@@ -824,6 +862,7 @@
       row.className = "iv-row";
       row.innerHTML =
         '<span class="iv-name">' + iv.name + "</span>" +
+        '<span class="iv-num">' + intervalNumber(root, iv) + "</span>" +
         "<span>" + iv.semis + (iv.semis > 1 ? " demi-tons" : " demi-ton") + "</span>" +
         '<span class="iv-tones">' + tonesLabel(iv.semis) + "</span>" +
         '<span class="iv-notes">' + noteName(root) + " → " + intervalNoteLabel(t.letter, t.alter) + "</span>";
@@ -1019,11 +1058,19 @@
 
   els.playBtn.addEventListener("click", () => {
     if (audioState.answered) newRound();
+    else if (els.silent.checked) flashCurrentNote();
     else playNote(audioState.current.midi);
   });
 
   els.replayBtn.addEventListener("click", () => {
-    if (audioState.current) playNote(audioState.current.midi);
+    if (!audioState.current) return;
+    if (els.silent.checked) flashCurrentNote();
+    else playNote(audioState.current.midi);
+  });
+
+  els.silent.addEventListener("change", () => {
+    els.flashNote.classList.add("hidden");
+    els.playLabel.textContent = els.silent.checked ? "👁 Revoir la note" : "Écouter la note";
   });
 
   els.resetBtn.addEventListener("click", () => {

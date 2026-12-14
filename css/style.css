@@ -177,7 +177,7 @@ body {
 
 .iv-row {
   display: grid;
-  grid-template-columns: 1.6fr 1.1fr 1fr 1.3fr auto;
+  grid-template-columns: 1.5fr 0.85fr 1.05fr 0.9fr 1.2fr auto;
   align-items: center;
   gap: 8px;
   background: #141722;
@@ -185,6 +185,30 @@ body {
   border-radius: 10px;
   padding: 9px 12px;
   font-size: 0.9rem;
+}
+
+.iv-row .iv-num {
+  color: #38bdf8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.flash-note {
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: var(--accent);
+  min-height: 3rem;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.global-error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid var(--red);
+  color: #fca5a5;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
 }
 
 .iv-row.header {
@@ -226,9 +250,12 @@ body {
 
 @media (max-width: 560px) {
   .iv-row {
-    grid-template-columns: 1.4fr 1fr 1fr auto;
+    grid-template-columns: 1.3fr 0.8fr 1fr 1.1fr auto;
   }
   .iv-row .iv-tones {
+    display: none;
+  }
+  .iv-row.header span.iv-tones {
     display: none;
   }
 }
